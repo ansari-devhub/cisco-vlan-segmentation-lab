@@ -100,6 +100,11 @@ cisco-vlan-segmentation-lab/
 ├── README.md
 ├── LICENSE
 ├── .gitignore
+├── .github/
+│   ├── workflows/
+│   │   └── ci.yml                           # GitHub Actions CI validation workflow
+│   └── scripts/
+│       └── validate_lab.py                  # .pkt drift, IOS hardening & link validator
 ├── topology/
 │   └── vlan-topology.png                    # High-resolution architecture diagram
 ├── configurations/
@@ -136,6 +141,22 @@ To evolve this baseline into an enterprise campus lab:
 1. **Inter-VLAN Routing (Router-on-a-Stick):** Connect a Cisco 2911/4331 router to `Gi0/1` configured as an IEEE 802.1Q trunk (`switchport mode trunk`), create subinterfaces (`Gi0/0.10`, `.20`, `.30`), and re-home host IPs from `.1` to `.10/.11` so `.1` serves as each VLAN's default gateway.
 2. **Layer 3 Switching (SVIs):** Migrate to a Catalyst `3560`/`3650` multilayer switch with `ip routing` and `interface Vlan10/20/30`.
 3. **Access Layer Security:** Apply Section 2 of [configurations/switch-config.txt](configurations/switch-config.txt) (unused port parking, Rapid-PVST+, PortFast + BPDU Guard, `switchport nonegotiate`, SSHv2 management) alongside DHCP Snooping, Dynamic ARP Inspection (DAI), and Port Security.
+
+---
+
+## Automated CI Validation (GitHub Actions)
+
+Every push and pull request runs [.github/workflows/ci.yml](.github/workflows/ci.yml) via [.github/scripts/validate_lab.py](.github/scripts/validate_lab.py) (zero external dependencies) to enforce network-as-code quality:
+
+- **Repository & Asset Integrity:** Verifies required lab deliverables, `configurations/` policy, and PNG binary headers/resolution.
+- **Packet Tracer (`.pkt`) Decryption & Drift Detection:** Decrypts [labs/vlan_segmentation_lab.pkt](labs/vlan_segmentation_lab.pkt) (Twofish-EAX + zlib) in CI, validates its XML integrity, confirms canvas labels match `Switch0`'s `vlan.dat` (`10 ADMIN`, `20 STUDENTS`, `30 IT`), checks `Fa0/1`–`Fa0/6` access-port bindings, and verifies all 6 endpoints have unique MACs/IPs within their assigned VLAN `/24` subnets.
+- **Cisco IOS Hardening Audit:** Validates Section 1 baseline fidelity and audits Section 2 in [configurations/switch-config.txt](configurations/switch-config.txt) for `service password-encryption`, `rapid-pvst`, `portfast`, `bpduguard`, `switchport nonegotiate`, unused port parking (`VLAN 999`), `Vlan1` shutdown, `Vlan99` management SVI, and SSHv2-only VTY access.
+- **Documentation Link Check:** Verifies every relative Markdown link and embedded image across the repository.
+
+Run the same validation suite locally anytime:
+```bash
+python3 .github/scripts/validate_lab.py
+```
 
 ---
 
